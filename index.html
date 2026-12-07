@@ -1751,9 +1751,9 @@ renderHome(); // Önce göster
     err.style.color='#9fe0b8';err.textContent='Gönderiliyor…';
     _auth.sendPasswordResetEmail(em,{url:'https://memory56.github.io/Amerikano/'})
       .then(()=>{err.textContent=em+' adresine şifre sıfırlama e-postası gönderildi. Gelmezse Spam / Gereksiz klasörüne bakın.';})
-      .catch(e=>{err.style.color='';const c=e&&e.code||'';
+      .catch(e=>{err.style.color='#ff9b8a';const c=e&&e.code||'';
         err.textContent=c.includes('invalid-email')?'E-posta adresi geçersiz':c.includes('too-many')?'Çok fazla deneme, biraz bekleyin':'Gönderilemedi: '+c;});
-    setTimeout(()=>{err.style.color='';},15000);
+    setTimeout(()=>{err.style.color='#ff9b8a';},15000);
   }
   function openAcct(){
     const u=_auth&&_auth.currentUser;
