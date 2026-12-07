@@ -1283,13 +1283,20 @@ window.addEventListener('resize',()=>requestAnimationFrame(fitOyunNm));
 // Geçmiş el satırları tek satıra sığmıyorsa tüm satırların fontunu birlikte küçült
 function fitHist(){
   requestAnimationFrame(()=>{
-    ['rnd-hist','land-view'].forEach(id=>{
+    ['rnd-hist','land-view','final-hist'].forEach(id=>{
       const c=document.getElementById(id);if(!c||!c.offsetParent)return;
       const els=[...c.querySelectorAll('.hsc')];if(!els.length)return;
-      els.forEach(e=>e.style.fontSize='');
+      const hels=[...c.querySelectorAll('.hel')];
+      els.forEach(e=>{e.style.fontSize='';e.style.letterSpacing='';});
+      hels.forEach(e=>{e.style.fontSize='';e.style.minWidth='';});
+      const over=()=>els.some(e=>e.scrollWidth>e.clientWidth);
+      if(!over())return;
+      els.forEach(e=>e.style.letterSpacing='0');
+      // "El N" yazısı skorlardan çok büyükse onu da skor boyutuna yaklaştır
       let fs=parseFloat(getComputedStyle(els[0]).fontSize);
-      const over=()=>els.some(e=>e.scrollWidth>e.clientWidth+1);
-      while(over()&&fs>10){fs-=1;els.forEach(e=>e.style.fontSize=fs+'px');}
+      const hfs=parseFloat(getComputedStyle(hels[0]||els[0]).fontSize);
+      const setH=()=>hels.forEach(e=>{const h=Math.min(hfs,fs+3);e.style.fontSize=h+'px';e.style.minWidth=(h*1.8)+'px';});
+      while(over()&&fs>10){fs-=1;els.forEach(e=>e.style.fontSize=fs+'px');setH();}
     });
   });
 }
@@ -1545,7 +1552,7 @@ function showFinal(){
   document.getElementById('final-hist').innerHTML=`<div style="background:var(--card);border:1px solid var(--bdr);border-radius:12px;overflow:hidden">` +
     g.rounds.slice().reverse().map((r,ri)=>{
       const ai=g.rounds.length-1-ri;
-      const sc=g.players.map(p=>`${p.slice(0,3)}:${(r.scores[p]||0)>0?'+':''}${r.scores[p]||0}`).join('   ');
+      const sc=g.players.map(p=>`${p.slice(0,3)}:${(r.scores[p]||0)>0?'+':''}${r.scores[p]||0}`).join('  ');
       return`<div class="hline" style="cursor:default">
         <div class="hel">El ${ai+1}</div>
         <div class="hsc">${sc}</div>
@@ -1553,6 +1560,7 @@ function showFinal(){
     }).join('') + `</div>`;
 
   show('final');
+  fitHist();
 }
 
 // ===== RESET =====
