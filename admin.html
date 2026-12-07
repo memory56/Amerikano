@@ -45,6 +45,19 @@ tr:last-child td{border-bottom:none}
 .note{font-size:12px;color:var(--dim);line-height:1.6;margin-top:10px}
 a{color:var(--gold)}
 .tblwrap{overflow-x:auto}
+.prow{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;padding:10px 2px;border-bottom:1px solid rgba(255,255,255,.06)}
+.prow:last-child{border-bottom:none}
+@media (max-width:640px){
+  .wrap{padding:16px 12px 50px}
+  h1{font-size:22px}
+  .prow .acts{width:100%}
+  .prow .acts .btn{flex:1;padding:12px}
+  /* Hesaplar tablosu: telefonda az kullanılan sütunları gizle */
+  #accounts th:nth-child(4),#accounts td:nth-child(4),
+  #accounts th:nth-child(6),#accounts td:nth-child(6),
+  #accounts th:nth-child(7),#accounts td:nth-child(7){display:none}
+  td,th{padding:8px 5px}
+}
 </style>
 </head>
 <body>
@@ -115,7 +128,21 @@ auth.onAuthStateChanged(u=>{
 });
 function googleIn(){
   const p=new firebase.auth.GoogleAuthProvider();p.setCustomParameters({prompt:'select_account'});
-  auth.signInWithPopup(p).catch(e=>document.getElementById('err').textContent='Giriş olmadı: '+(e.code||e.message));
+  const err=document.getElementById('err');err.textContent='';
+  auth.signInWithPopup(p).catch(e=>{
+    const c=e.code||'';
+    // Telefonda açılır pencere engellenirse yönlendirmeli girişi dene
+    if(c.includes('popup-blocked')||c.includes('operation-not-supported')||c.includes('web-storage-unsupported')){
+      auth.signInWithRedirect(p).catch(e2=>err.textContent='Giriş olmadı: '+(e2.code||e2.message));
+    }else if(!c.includes('popup-closed')&&!c.includes('cancelled-popup')){
+      err.textContent='Giriş olmadı: '+(c||e.message);
+    }
+  });
+}
+auth.getRedirectResult().catch(e=>{document.getElementById('err').textContent='Giriş olmadı: '+(e.code||e.message);});
+// Uygulama içi tarayıcılarda (ntfy vb.) Google girişi engellenir — uyar
+if(/FBAN|FBAV|Instagram|Line\/|; wv\)|WebView/i.test(navigator.userAgent)){
+  window.addEventListener('DOMContentLoaded',()=>{document.getElementById('err').innerHTML='Bu sayfa uygulama içi tarayıcıda açıldı. Google girişi için sayfayı <b>Safari / Chrome</b>\'da açın.';});
 }
 
 const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -149,10 +176,10 @@ async function loadAll(){
   // Bekleyenler
   const pk=Object.keys(P).sort((a,b)=>(P[b].ts||0)-(P[a].ts||0));
   document.getElementById('pending').innerHTML=!pk.length?'<div class="empty">Onay bekleyen hesap yok.</div>':
-    `<table><tr><th>Ad</th><th>E-posta</th><th>Başvuru</th><th></th></tr>`+pk.map(u=>`<tr>
-      <td><b>${esc(P[u].ad)||'—'}</b></td><td>${esc(P[u].email)}</td><td>${fdate(P[u].ts)}</td>
-      <td><div class="acts"><button class="btn btn-g" onclick="approve('${u}')">Onayla</button>
-      <button class="btn btn-w" onclick="reject('${u}')">Reddet</button></div></td></tr>`).join('')+`</table>`;
+    pk.map(u=>`<div class="prow">
+      <div><b style="font-size:16px">${esc(P[u].ad)||'—'}</b><div class="em" style="font-size:13px;word-break:break-all">${esc(P[u].email)} · ${fdate(P[u].ts)}</div></div>
+      <div class="acts"><button class="btn btn-g" onclick="approve('${u}')">Onayla</button>
+      <button class="btn btn-w" onclick="reject('${u}')">Reddet</button></div></div>`).join('');
 
   // Hesap verileri
   const uids=[...new Set([...Object.keys(C),...Object.keys(A)])];
@@ -192,7 +219,7 @@ function capLeft(rows,dl,conn){
   const byDl=Math.floor((LIM_DL*0.8-dl)/avgDl), byConn=Math.floor((LIM_CONN*0.8-conn)/DEV_PER_GROUP);
   const n=Math.max(0,Math.min(byDl,byConn));return n>999?'999+':n;
 }
-async function approve(u){
+async function approve(u){return act(async()=>{
   const p=(await db.ref('amerikanoPending/'+u).get()).val()||{};
   await db.ref().update({
     ['amerikanoAccounts/'+u]:{email:p.email||'',ad:p.ad||'',basvuru:p.ts||null,onay:Date.now()},
@@ -200,8 +227,8 @@ async function approve(u){
     ['amerikanoPending/'+u]:null
   });
   loadAll();
-}
-async function reject(u){
+});}
+async function reject(u){return act(async()=>{
   const p=(await db.ref('amerikanoPending/'+u).get()).val()||{};
   await db.ref().update({
     ['amerikanoAccounts/'+u]:{email:p.email||'',ad:p.ad||'',basvuru:p.ts||null,red:Date.now()},
@@ -209,8 +236,13 @@ async function reject(u){
     ['amerikanoPending/'+u]:null
   });
   loadAll();
+});}
+async function setOn(u,on){return act(async()=>{await db.ref('amerikanoApproved/'+u).set(on);loadAll();});}
+async function act(fn){
+  document.querySelectorAll('.acts .btn').forEach(b=>b.disabled=true);
+  try{await fn();}
+  catch(e){alert('İşlem yapılamadı: '+(e.code||'')+' '+(e.message||e));loadAll();}
 }
-async function setOn(u,on){await db.ref('amerikanoApproved/'+u).set(on);loadAll();}
 function alertBox(m){document.getElementById('pending').innerHTML='<div class="empty" style="color:#ff9b8a">'+esc(m)+'</div>';}
 </script>
 </body>
