@@ -594,6 +594,7 @@ select option{background:#1a3d29;}
           style="position:absolute;right:4px;top:50%;transform:translateY(-50%);width:40px;height:36px;background:none;border:none;color:#E8C96E;font-size:20px;cursor:pointer;touch-action:manipulation">👁</button>
       </div>
       <button type="submit" id="pw-btn" style="background:#C9A84C;color:#1a1a1a;border:none;padding:12px;border-radius:8px;font-size:16px;font-weight:700;cursor:pointer">Giriş Yap</button>
+      <button type="button" id="auth-forgot" onclick="forgotPw()" style="background:none;border:none;color:var(--dim,#aaa);font-size:13px;text-decoration:underline;cursor:pointer;padding:2px">Şifremi unuttum</button>
       <button type="button" id="auth-mode" onclick="setAuthMode(_authMode==='login'?'signup':'login')" style="background:none;border:none;color:#E8C96E;font-size:14px;text-decoration:underline;cursor:pointer;padding:4px">Yeni hesap oluştur</button>
     </form>
     <div id="auth-err" style="color:#ff9b8a;font-size:13px;max-width:280px;text-align:center"></div>
@@ -927,6 +928,7 @@ function initFirebase(){
     });
     _db=firebase.database(firebaseApp);
     _auth = firebase.auth(firebaseApp);
+    _auth.languageCode='tr'; // şifre sıfırlama e-postası Türkçe gelsin
     _auth.onAuthStateChanged(function(user){
       if(user&&user.isAnonymous){_auth.signOut();return;} // eski girişsiz oturumu kapat
       stopSync();
@@ -1700,6 +1702,7 @@ renderHome(); // Önce göster
   function setAuthMode(m){
     _authMode=m;const su=m==='signup';
     document.getElementById('auth-ad').style.display=su?'':'none';
+    document.getElementById('auth-forgot').style.display=su?'none':'';
     document.getElementById('auth-title').textContent=su?'Yeni hesap oluşturun':'Devam etmek için giriş yapın';
     document.getElementById('pw-btn').textContent=su?'Hesap Oluştur':'Giriş Yap';
     document.getElementById('auth-mode').textContent=su?'Zaten hesabım var — giriş yap':'Yeni hesap oluştur';
@@ -1738,6 +1741,19 @@ renderHome(); // Önce göster
         click:'https://memory56.github.io/Amerikano/admin.html'
       })}).catch(()=>{});
     }catch(e){}
+  }
+  function forgotPw(){
+    const err=document.getElementById('auth-err');
+    if(!_auth){err.textContent='Bağlantı kurulamadı, sayfayı yenileyin';return;}
+    const em=document.getElementById('auth-email').value.trim();
+    if(!em){err.textContent='Önce e-posta adresinizi yazın, sonra "Şifremi unuttum"a basın';return;}
+    if(em===GAME_EMAIL){err.textContent='Ortak hesabın şifresi için yöneticiye başvurun';return;}
+    err.style.color='#9fe0b8';err.textContent='Gönderiliyor…';
+    _auth.sendPasswordResetEmail(em,{url:'https://memory56.github.io/Amerikano/'})
+      .then(()=>{err.textContent=em+' adresine şifre sıfırlama e-postası gönderildi. Gelmezse Spam / Gereksiz klasörüne bakın.';})
+      .catch(e=>{err.style.color='';const c=e&&e.code||'';
+        err.textContent=c.includes('invalid-email')?'E-posta adresi geçersiz':c.includes('too-many')?'Çok fazla deneme, biraz bekleyin':'Gönderilemedi: '+c;});
+    setTimeout(()=>{err.style.color='';},15000);
   }
   function openAcct(){
     const u=_auth&&_auth.currentUser;
