@@ -74,7 +74,7 @@ a{color:var(--gold)}
   <div id="login">
     <h1>Amerikano · Yönetim</h1>
     <p>Bu sayfa yalnızca yöneticinin Google hesabıyla açılır.</p>
-    <button class="btn btn-g" onclick="googleIn()">Google ile giriş</button>
+    <button class="btn btn-g" id="gbtn" onclick="googleIn()">Google ile giriş</button>
     <form id="pwf" onsubmit="event.preventDefault();pwIn();" style="display:flex;flex-direction:column;gap:9px;width:270px;margin:26px auto 0">
       <div class="sub" style="margin-bottom:2px">veya yönetici şifresiyle (telefon simgesi için)</div>
       <input id="aem" type="email" value="mkdemir@gmail.com" autocomplete="username" class="inp">
@@ -137,6 +137,16 @@ const app=firebase.initializeApp({
   projectId:"amerikano-b037f"
 });
 const auth=firebase.auth(),db=firebase.database();
+// Oturum kalıcı olsun (ana ekran uygulaması her açılışta şifre sormasın)
+auth.setPersistence(firebase.auth.Auth.Persistence.LOCAL).catch(()=>{});
+// Ana ekrana eklenmiş uygulama (standalone): Google girişi çalışmaz → yalnızca şifre
+const STANDALONE=window.navigator.standalone===true||window.matchMedia('(display-mode: standalone)').matches;
+if(STANDALONE){
+  window.addEventListener('DOMContentLoaded',()=>{
+    document.getElementById('gbtn').style.display='none';
+    const t=document.querySelector('#pwf .sub');if(t)t.textContent='Yönetici şifrenizle giriş yapın (bir kez yeterli)';
+  });
+}
 
 auth.onAuthStateChanged(u=>{
   if(u&&u.email===ADMIN_EMAIL){
