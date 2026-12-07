@@ -1280,6 +1280,21 @@ function fitOyunNm(){
 }
 window.addEventListener('resize',()=>requestAnimationFrame(fitOyunNm));
 
+// Geçmiş el satırları tek satıra sığmıyorsa tüm satırların fontunu birlikte küçült
+function fitHist(){
+  requestAnimationFrame(()=>{
+    ['rnd-hist','land-view'].forEach(id=>{
+      const c=document.getElementById(id);if(!c||!c.offsetParent)return;
+      const els=[...c.querySelectorAll('.hsc')];if(!els.length)return;
+      els.forEach(e=>e.style.fontSize='');
+      let fs=parseFloat(getComputedStyle(els[0]).fontSize);
+      const over=()=>els.some(e=>e.scrollWidth>e.clientWidth+1);
+      while(over()&&fs>10){fs-=1;els.forEach(e=>e.style.fontSize=fs+'px');}
+    });
+  });
+}
+window.addEventListener('resize',fitHist);
+
 
 function renderRndEntry(){
   const isOver=(G.rounds.length>=G.totalR||G.done)&&editMode===false;
@@ -1313,6 +1328,7 @@ function renderRndHistList(){
   cont.dataset.n=G.players.length;
   if(!G.rounds.length){cont.innerHTML=`<div class="empty"><div class="ei">📋</div><p>Henüz tamamlanan el yok.</p></div>`;return;}
   cont.innerHTML=histRowsHTML();
+  fitHist();
 }
 function histRowsHTML(){
   return `<div style="background:var(--card)">` +
@@ -1344,6 +1360,7 @@ function renderLandView(){
   lv.dataset.n=G.players.length;
   if(lMode==='hist'){
     lv.innerHTML=G.rounds.length?histRowsHTML():`<div class="lv-empty">Henüz tamamlanan el yok.</div>`;
+    fitHist();
     return;
   }
   if(!G.rounds.length){
@@ -1486,6 +1503,7 @@ function switchTab(t,force){
     document.getElementById('gtab-'+id).classList.toggle('on',id===t);
     document.getElementById('gtb-'+id).classList.toggle('on',id===t);
   });
+  fitHist();
 }
 
 // ===== FINAL =====
