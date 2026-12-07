@@ -942,6 +942,8 @@ function initFirebase(){
         renderHome();show('home');
       }
       if(user.email===GAME_EMAIL){openData(_db.ref('amerikano'));return;}
+      if(user.uid==='34TQDi1RmeNX1zR9yGe3Ip9grrj1'){ // yönetici hesabı oyun hesabı değildir
+        showWait(user.email,'Bu yönetici hesabı.<br>Oyun için grup hesabınızla giriş yapın.');return;}
       // Yeni hesaplar: yönetici onayı gerekir
       _apprRef=_db.ref('amerikanoApproved/'+user.uid);
       _apprRef.on('value',snap=>{

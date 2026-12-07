@@ -142,8 +142,8 @@ const app=firebase.initializeApp({
   authDomain:"amerikano-b037f.firebaseapp.com",
   databaseURL:"https://amerikano-b037f-default-rtdb.europe-west1.firebasedatabase.app",
   projectId:"amerikano-b037f"
-});
-const auth=firebase.auth(),db=firebase.database();
+},"yonetim"); // ayrı ad → oturum Amerikano uygulamasından bağımsız
+const auth=app.auth(),db=app.database();
 // Oturum kalıcı olsun (ana ekran uygulaması her açılışta şifre sormasın)
 auth.setPersistence(firebase.auth.Auth.Persistence.LOCAL).catch(()=>{});
 // Ana ekrana eklenmiş uygulama (standalone): Google girişi çalışmaz → yalnızca şifre
@@ -240,6 +240,8 @@ async function loadAll(){
   ]).catch(e=>{alertBox('Veri okunamadı: '+e.message);return[]});
   if(!pend)return;
   const P=pend.val()||{},A=appr.val()||{},C=acc.val()||{};
+  const me=auth.currentUser&&auth.currentUser.uid;
+  if(me&&P[me]){delete P[me];db.ref('amerikanoPending/'+me).remove().catch(()=>{});}
 
   // Bekleyenler
   const pk=Object.keys(P).sort((a,b)=>(P[b].ts||0)-(P[a].ts||0));
