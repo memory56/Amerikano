@@ -684,17 +684,6 @@ select option{background:#1a3d29;}
 <div id="sc-game" class="sc" data-lmode="last">
 
   <!-- Reset confirm modal -->
-  <div id="acct-modal" class="win-ov" style="z-index:400">
-    <div class="win-box">
-      <div style="font-size:40px;margin-bottom:8px">👤</div>
-      <div class="win-t" style="font-size:20px">Hesap</div>
-      <div id="acct-em" style="font-size:14px;color:var(--dim);margin:10px 0 20px;line-height:1.6;word-break:break-all">—</div>
-      <div style="display:flex;gap:8px">
-        <button onclick="document.getElementById('acct-modal').classList.remove('on')" class="btn btn-w" style="flex:1">Kapat</button>
-        <button onclick="document.getElementById('acct-modal').classList.remove('on');signOut()" class="btn" style="flex:1;background:rgba(231,76,60,.8);color:white;">Çıkış Yap</button>
-      </div>
-    </div>
-  </div>
   <div id="reset-modal" class="win-ov" style="z-index:400">
     <div class="win-box">
       <div style="font-size:40px;margin-bottom:8px">⚠️</div>
@@ -811,6 +800,17 @@ select option{background:#1a3d29;}
 </div>
 
 <!-- ===== DELETE HISTORY MODAL ===== -->
+<div id="acct-modal" class="win-ov" style="z-index:400">
+    <div class="win-box">
+      <div style="font-size:40px;margin-bottom:8px">👤</div>
+      <div class="win-t" style="font-size:20px">Hesap</div>
+      <div id="acct-em" style="font-size:14px;color:var(--dim);margin:10px 0 20px;line-height:1.6;word-break:break-all">—</div>
+      <div style="display:flex;gap:8px">
+        <button onclick="document.getElementById('acct-modal').classList.remove('on')" class="btn btn-w" style="flex:1">Kapat</button>
+        <button onclick="document.getElementById('acct-modal').classList.remove('on');signOut()" class="btn" style="flex:1;background:rgba(231,76,60,.8);color:white;">Çıkış Yap</button>
+      </div>
+    </div>
+  </div>
 <div id="del-hist-modal" class="win-ov" style="z-index:500">
   <div class="win-box">
     <div style="font-size:40px;margin-bottom:8px">🗑️</div>
@@ -1719,13 +1719,25 @@ renderHome(); // Önce göster
     if(pw.length<6){err.textContent='Şifre en az 6 karakter olmalı';return;}
     try{localStorage.setItem('ame_ad',ad);}catch(e){}
     err.textContent='';btn.disabled=true;btn.textContent='Oluşturuluyor…';
-    _auth.createUserWithEmailAndPassword(em,pw).then(()=>{document.getElementById('auth-pw').value='';setAuthMode('login');})
+    _auth.createUserWithEmailAndPassword(em,pw).then(()=>{document.getElementById('auth-pw').value='';setAuthMode('login');notifyAdmin(ad,em);})
       .catch(e=>{
         const c=e&&e.code||'';
         err.textContent=c.includes('email-already-in-use')?'Bu e-posta ile zaten hesap var, giriş yapın'
           :c.includes('invalid-email')?'E-posta adresi geçersiz'
           :c.includes('weak-password')?'Şifre çok zayıf (en az 6 karakter)':'Hesap oluşturulamadı: '+c;
       }).finally(()=>{btn.disabled=false;if(_authMode==='signup')btn.textContent='Hesap Oluştur';});
+  }
+  // Yöneticiye telefon bildirimi (ntfy.sh) — yeni hesap başvurusu
+  const NTFY_TOPIC='amerikano-c93c8cd144b0fada';
+  function notifyAdmin(ad,em){
+    try{
+      fetch('https://ntfy.sh/',{method:'POST',body:JSON.stringify({
+        topic:NTFY_TOPIC,title:'Amerikano: yeni hesap başvurusu',
+        message:ad+' – '+em+'\nOnaylamak için dokunun.',
+        tags:['spades'],priority:4,
+        click:'https://memory56.github.io/Amerikano/admin.html'
+      })}).catch(()=>{});
+    }catch(e){}
   }
   function openAcct(){
     const u=_auth&&_auth.currentUser;
