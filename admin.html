@@ -4,6 +4,14 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Amerikano · Yönetim</title>
+<link rel="manifest" href="manifest-admin.json">
+<link rel="apple-touch-icon" href="admin-180.png">
+<link rel="icon" href="admin-192.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Yönetim">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="theme-color" content="#0c1f16">
 <link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@700&family=DM+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
 <style>
 :root{--felt:#163326;--dk:#0c1f16;--gold:#C9A84C;--cream:#F2EDE3;--dim:rgba(242,237,227,.55);
@@ -45,6 +53,7 @@ tr:last-child td{border-bottom:none}
 .note{font-size:12px;color:var(--dim);line-height:1.6;margin-top:10px}
 a{color:var(--gold)}
 .tblwrap{overflow-x:auto}
+.inp{padding:11px 12px;border-radius:8px;border:1px solid #555;background:#1b2a22;color:#fff;font-size:16px;font-family:inherit}
 .prow{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;padding:10px 2px;border-bottom:1px solid rgba(255,255,255,.06)}
 .prow:last-child{border-bottom:none}
 @media (max-width:640px){
@@ -66,6 +75,12 @@ a{color:var(--gold)}
     <h1>Amerikano · Yönetim</h1>
     <p>Bu sayfa yalnızca yöneticinin Google hesabıyla açılır.</p>
     <button class="btn btn-g" onclick="googleIn()">Google ile giriş</button>
+    <form id="pwf" onsubmit="event.preventDefault();pwIn();" style="display:flex;flex-direction:column;gap:9px;width:270px;margin:26px auto 0">
+      <div class="sub" style="margin-bottom:2px">veya yönetici şifresiyle (telefon simgesi için)</div>
+      <input id="aem" type="email" value="mkdemir@gmail.com" autocomplete="username" class="inp">
+      <input id="apw" type="password" placeholder="Yönetici şifresi" autocomplete="current-password" class="inp">
+      <button class="btn btn-w" type="submit">Şifreyle giriş</button>
+    </form>
     <div id="err"></div>
   </div>
 
@@ -78,6 +93,15 @@ a{color:var(--gold)}
       </div>
     </div>
 
+    <div id="pwset" class="card" style="display:none;margin-top:18px">
+      <b>📱 Telefon ana ekranından tek dokunuşla giriş</b>
+      <div class="note" style="margin-top:6px">iPhone ana ekran uygulamalarında Google girişi çalışmaz. Bir kez yönetici şifresi belirleyin; telefonda bu şifreyle bir kez girdikten sonra simgeye dokununca doğrudan açılır.</div>
+      <form onsubmit="event.preventDefault();setPw();" style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px">
+        <input id="npw" type="password" placeholder="Yeni yönetici şifresi (en az 8)" autocomplete="new-password" class="inp" style="flex:1;min-width:200px">
+        <button class="btn btn-g" type="submit">Şifreyi belirle</button>
+      </form>
+      <div id="pwmsg" class="note"></div>
+    </div>
     <h2>Onay bekleyenler</h2>
     <div class="card"><div id="pending" class="tblwrap"><div class="empty">Yükleniyor…</div></div></div>
 
@@ -119,6 +143,8 @@ auth.onAuthStateChanged(u=>{
     document.getElementById('login').style.display='none';
     document.getElementById('main').style.display='block';
     document.getElementById('who').textContent=u.email;
+    const hasPw=u.providerData.some(p=>p.providerId==='password');
+    document.getElementById('pwset').style.display=hasPw?'none':'block';
     loadAll();
   }else{
     if(u){auth.signOut();document.getElementById('err').textContent='Bu hesap yönetici değil: '+u.email;}
@@ -138,6 +164,23 @@ function googleIn(){
       err.textContent='Giriş olmadı: '+(c||e.message);
     }
   });
+}
+function pwIn(){
+  const err=document.getElementById('err');err.textContent='';
+  auth.signInWithEmailAndPassword(document.getElementById('aem').value.trim(),document.getElementById('apw').value)
+    .then(()=>{document.getElementById('apw').value='';})
+    .catch(e=>{const c=e.code||'';err.textContent=(c.includes('invalid')||c.includes('wrong')||c.includes('not-found'))?'Şifre hatalı (ya da henüz belirlenmedi — önce bilgisayarda Google ile girip şifre belirleyin)':'Giriş olmadı: '+c;});
+}
+function setPw(){
+  const pw=document.getElementById('npw').value,m=document.getElementById('pwmsg');
+  if(pw.length<8){m.textContent='Şifre en az 8 karakter olmalı';return;}
+  const u=auth.currentUser;
+  u.linkWithCredential(firebase.auth.EmailAuthProvider.credential(u.email,pw))
+    .then(()=>{document.getElementById('npw').value='';m.textContent='✅ Şifre belirlendi. Telefonda yönetim simgesinden bu şifreyle bir kez giriş yapın.';
+      setTimeout(()=>{document.getElementById('pwset').style.display='none';},6000);})
+    .catch(e=>{const c=e.code||'';
+      m.textContent=c.includes('requires-recent-login')?'Güvenlik için çıkıp tekrar Google ile girin, sonra yeniden deneyin.'
+        :c.includes('weak-password')?'Şifre çok zayıf':'Belirlenemedi: '+c;});
 }
 auth.getRedirectResult().catch(e=>{document.getElementById('err').textContent='Giriş olmadı: '+(e.code||e.message);});
 // Uygulama içi tarayıcılarda (ntfy vb.) Google girişi engellenir — uyar
