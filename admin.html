@@ -76,10 +76,14 @@ a{color:var(--gold)}
     <p>Bu sayfa yalnızca yöneticinin Google hesabıyla açılır.</p>
     <button class="btn btn-g" id="gbtn" onclick="googleIn()">Google ile giriş</button>
     <form id="pwf" onsubmit="event.preventDefault();pwIn();" style="display:flex;flex-direction:column;gap:9px;width:270px;margin:26px auto 0">
-      <div class="sub" style="margin-bottom:2px">veya yönetici şifresiyle (telefon simgesi için)</div>
+      <div class="sub" style="margin-bottom:2px">veya yönetici şifresiyle (Google şifresi değil)</div>
       <input id="aem" type="email" value="mkdemir@gmail.com" autocomplete="username" class="inp">
-      <input id="apw" type="password" placeholder="Yönetici şifresi" autocomplete="current-password" class="inp">
+      <div style="position:relative;display:flex">
+        <input id="apw" type="password" placeholder="Yönetici şifresi" autocomplete="current-password" class="inp" style="flex:1;width:100%;padding-right:48px">
+        <button type="button" id="apw-eye" aria-label="Şifreyi göster" onclick="eye('apw',this)" style="position:absolute;right:4px;top:50%;transform:translateY(-50%);width:40px;height:36px;background:none;border:none;color:#E8C96E;font-size:20px;cursor:pointer">👁</button>
+      </div>
       <button class="btn btn-w" type="submit">Şifreyle giriş</button>
+      <button type="button" onclick="forgotAdm()" style="background:none;border:none;color:var(--dim);font-size:13px;text-decoration:underline;cursor:pointer;font-family:inherit">Yönetici şifremi unuttum</button>
     </form>
     <div id="err"></div>
   </div>
@@ -97,7 +101,10 @@ a{color:var(--gold)}
       <b>📱 Telefon ana ekranından tek dokunuşla giriş</b>
       <div class="note" style="margin-top:6px">iPhone ana ekran uygulamalarında Google girişi çalışmaz. Bir kez yönetici şifresi belirleyin; telefonda bu şifreyle bir kez girdikten sonra simgeye dokununca doğrudan açılır.</div>
       <form onsubmit="event.preventDefault();setPw();" style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px">
-        <input id="npw" type="password" placeholder="Yeni yönetici şifresi (en az 8)" autocomplete="new-password" class="inp" style="flex:1;min-width:200px">
+        <div style="position:relative;display:flex;flex:1;min-width:200px">
+          <input id="npw" type="password" placeholder="Yeni yönetici şifresi (en az 8)" autocomplete="new-password" class="inp" style="flex:1;width:100%;padding-right:48px">
+          <button type="button" aria-label="Şifreyi göster" onclick="eye('npw',this)" style="position:absolute;right:4px;top:50%;transform:translateY(-50%);width:40px;height:36px;background:none;border:none;color:#E8C96E;font-size:20px;cursor:pointer">👁</button>
+        </div>
         <button class="btn btn-g" type="submit">Şifreyi belirle</button>
       </form>
       <div id="pwmsg" class="note"></div>
@@ -175,11 +182,19 @@ function googleIn(){
     }
   });
 }
+function eye(id,b){const i=document.getElementById(id),show=i.type==='password';i.type=show?'text':'password';b.textContent=show?'🙈':'👁';b.ariaLabel=show?'Şifreyi gizle':'Şifreyi göster';i.focus();}
+function forgotAdm(){
+  const err=document.getElementById('err'),em=document.getElementById('aem').value.trim();
+  auth.languageCode='tr';
+  auth.sendPasswordResetEmail(em,{url:'https://memory56.github.io/Amerikano/admin.html'})
+    .then(()=>{err.style.color='#9fe0b8';err.textContent=em+' adresine şifre sıfırlama e-postası gönderildi. Gelmezse Spam klasörüne bakın.';})
+    .catch(e=>{err.style.color='';err.textContent='Gönderilemedi: '+(e.code||e.message);});
+}
 function pwIn(){
   const err=document.getElementById('err');err.textContent='';
   auth.signInWithEmailAndPassword(document.getElementById('aem').value.trim(),document.getElementById('apw').value)
     .then(()=>{document.getElementById('apw').value='';})
-    .catch(e=>{const c=e.code||'';err.textContent=(c.includes('invalid')||c.includes('wrong')||c.includes('not-found'))?'Şifre hatalı (ya da henüz belirlenmedi — önce bilgisayarda Google ile girip şifre belirleyin)':'Giriş olmadı: '+c;});
+    .catch(e=>{const c=e.code||'';err.style.color='';err.textContent=(c.includes('invalid')||c.includes('wrong')||c.includes('not-found'))?'Şifre hatalı. Not: Bu, Google şifreniz değil; yönetim sayfasında belirlediğiniz yönetici şifresidir.':c.includes('too-many')?'Çok fazla deneme. Biraz bekleyin ya da şifreyi sıfırlayın.':'Giriş olmadı: '+c;});
 }
 function setPw(){
   const pw=document.getElementById('npw').value,m=document.getElementById('pwmsg');
