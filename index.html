@@ -574,8 +574,16 @@ select option{background:#1a3d29;}
 <!-- ===== HOME ===== -->
 <div id="auth-overlay" style="display:none;position:fixed;inset:0;z-index:9999;background:rgba(6,16,11,0.97);flex-direction:column;align-items:center;justify-content:center;gap:20px">
     <div style="font-size:28px">☕ Amerikano</div>
-    <div style="color:#E8C96E;font-size:14px">Devam etmek için giriş yapın</div>
-    <form id="pw-form" onsubmit="event.preventDefault();signInPw();" style="display:flex;flex-direction:column;gap:10px;width:260px">
+    <div id="auth-title" style="color:#E8C96E;font-size:14px">Devam etmek için giriş yapın</div>
+    <div id="auth-wait" style="display:none;flex-direction:column;align-items:center;gap:14px;max-width:290px;text-align:center">
+      <div style="font-size:40px">⏳</div>
+      <div id="auth-wait-msg" style="color:#F2EDE3;font-size:15px;line-height:1.5">Hesabınız onay bekliyor.<br>Onaylanınca bu ekran kendiliğinden açılır.</div>
+      <div id="auth-wait-em" style="color:#E8C96E;font-size:13px"></div>
+      <button onclick="signOut()" style="background:none;border:1px solid #555;color:#F2EDE3;padding:9px 18px;border-radius:8px;font-size:14px;cursor:pointer">Başka hesapla giriş</button>
+    </div>
+    <form id="pw-form" onsubmit="event.preventDefault();authSubmit();" style="display:flex;flex-direction:column;gap:10px;width:260px">
+      <input id="auth-ad" type="text" maxlength="40" placeholder="Grup / kişi adı" autocomplete="nickname"
+        style="display:none;padding:11px 12px;border-radius:8px;border:1px solid #555;background:#1b2a22;color:#fff;font-size:16px">
       <input id="auth-email" type="email" autocomplete="username" placeholder="E-posta" value="amerikano@memory56.app"
         style="padding:11px 12px;border-radius:8px;border:1px solid #555;background:#1b2a22;color:#fff;font-size:16px">
       <div style="position:relative;display:flex">
@@ -586,13 +594,17 @@ select option{background:#1a3d29;}
           style="position:absolute;right:4px;top:50%;transform:translateY(-50%);width:40px;height:36px;background:none;border:none;color:#E8C96E;font-size:20px;cursor:pointer;touch-action:manipulation">👁</button>
       </div>
       <button type="submit" id="pw-btn" style="background:#C9A84C;color:#1a1a1a;border:none;padding:12px;border-radius:8px;font-size:16px;font-weight:700;cursor:pointer">Giriş Yap</button>
+      <button type="button" id="auth-mode" onclick="setAuthMode(_authMode==='login'?'signup':'login')" style="background:none;border:none;color:#E8C96E;font-size:14px;text-decoration:underline;cursor:pointer;padding:4px">Yeni hesap oluştur</button>
     </form>
     <div id="auth-err" style="color:#ff9b8a;font-size:13px;max-width:280px;text-align:center"></div>
 </div>
   <div id="sc-home" class="sc on">
   <div class="tb">
     <div><h1>🃏 Amerikano</h1><div class="sub">Skor Takip · <span id="app-ver" style="opacity:.6">sürüm 21.11-22:50</span></div></div>
-    <button class="btn btn-g btn-sm" onclick="goSetup()">+ Yeni Oyun</button>
+    <div style="display:flex;gap:6px;align-items:center">
+      <button class="btn btn-w btn-sm" onclick="openAcct()" title="Hesap" style="padding:8px 10px">👤</button>
+      <button class="btn btn-g btn-sm" onclick="goSetup()">+ Yeni Oyun</button>
+    </div>
   </div>
 <div style="overflow-y:auto;-webkit-overflow-scrolling:touch;overscroll-behavior:contain;flex:1">
   <div class="hero">
@@ -672,6 +684,17 @@ select option{background:#1a3d29;}
 <div id="sc-game" class="sc" data-lmode="last">
 
   <!-- Reset confirm modal -->
+  <div id="acct-modal" class="win-ov" style="z-index:400">
+    <div class="win-box">
+      <div style="font-size:40px;margin-bottom:8px">👤</div>
+      <div class="win-t" style="font-size:20px">Hesap</div>
+      <div id="acct-em" style="font-size:14px;color:var(--dim);margin:10px 0 20px;line-height:1.6;word-break:break-all">—</div>
+      <div style="display:flex;gap:8px">
+        <button onclick="document.getElementById('acct-modal').classList.remove('on')" class="btn btn-w" style="flex:1">Kapat</button>
+        <button onclick="document.getElementById('acct-modal').classList.remove('on');signOut()" class="btn" style="flex:1;background:rgba(231,76,60,.8);color:white;">Çıkış Yap</button>
+      </div>
+    </div>
+  </div>
   <div id="reset-modal" class="win-ov" style="z-index:400">
     <div class="win-box">
       <div style="font-size:40px;margin-bottom:8px">⚠️</div>
@@ -862,13 +885,18 @@ let _fbRef = null;
   let _auth = null;
 let _syncStarted = false;
 let _lastWrite = 0; // Son Firebase yazma zamanı
+let _db = null, _apprRef = null, _lastHistJSON = null;
+const GAME_EMAIL = 'amerikano@memory56.app'; // eski ortak hesap: veriler 'amerikano' yolunda kalır
 
 function persist(){
   try{localStorage.setItem('ame_g',JSON.stringify(G));localStorage.setItem('ame_h',JSON.stringify(HIST));}catch(e){}
   console.log('persist() called. _fbRef=',!!_fbRef,'HIST.length=',HIST.length,'G=',!!G);
   if(_fbRef){
     _lastWrite=Date.now();
-    _fbRef.set({G:G||null,HIST:HIST},err=>{
+    // Kota tasarrufu: geçmiş (HIST) yalnızca değiştiyse gönderilir; her elde sadece G gider
+    const hj=JSON.stringify(HIST);const upd={G:G||null};
+    if(hj!==_lastHistJSON){upd.HIST=HIST;_lastHistJSON=hj;}
+    _fbRef.update(upd,err=>{
       if(err) console.error('Firebase write ERROR:',err);
       else console.log('Firebase write OK. HIST.length=',HIST.length);
     });
@@ -897,22 +925,53 @@ function initFirebase(){
       messagingSenderId:"579047493957",
       appId:"1:579047493957:web:53bf80388ad14b268bae2c"
     });
-    _fbRef=firebase.database(firebaseApp).ref('amerikano');
-        _auth = firebase.auth(firebaseApp);
+    _db=firebase.database(firebaseApp);
+    _auth = firebase.auth(firebaseApp);
     _auth.onAuthStateChanged(function(user){
       if(user&&user.isAnonymous){_auth.signOut();return;} // eski girişsiz oturumu kapat
-      if(user){
-        document.getElementById('auth-overlay').style.display='none';
-        if(!_syncStarted){_syncStarted=true;startSync();}
-      }else{
-        showAuth();
+      stopSync();
+      if(!user){showAuth();return;}
+      // Bu cihazda daha önce başka hesap açıksa yerel önbelleği temizle (gruplar karışmasın)
+      let prev=null;try{prev=localStorage.getItem('ame_uid');}catch(e){}
+      if(prev===null){try{localStorage.setItem('ame_uid',user.uid);}catch(e){}}
+      else if(prev!==user.uid){
+        G=null;HIST=[];
+        try{localStorage.removeItem('ame_g');localStorage.removeItem('ame_h');localStorage.setItem('ame_uid',user.uid);}catch(e){}
+        renderHome();show('home');
       }
+      if(user.email===GAME_EMAIL){openData(_db.ref('amerikano'));return;}
+      // Yeni hesaplar: yönetici onayı gerekir
+      _apprRef=_db.ref('amerikanoApproved/'+user.uid);
+      _apprRef.on('value',snap=>{
+        const v=snap.val();
+        if(v===true){openData(_db.ref('amerikanoUsers/'+user.uid));}
+        else if(v===false){stopData();showWait(user.email,'Bu hesap yönetici tarafından kapatıldı.');}
+        else{
+          stopData();showWait(user.email);
+          let ad='';try{ad=localStorage.getItem('ame_ad')||'';}catch(e){}
+          _db.ref('amerikanoPending/'+user.uid).set({email:user.email,ad:ad,ts:Date.now()}).catch(e=>console.warn('pending:',e));
+        }
+      },err=>{console.warn('onay okunamadı',err);showAuth('Bağlantı hatası, tekrar deneyin.');});
     });
   }catch(e){
     console.warn('Firebase hatası:',e);
   }
 }
 
+function openData(ref){
+  if(_fbRef)return;
+  _fbRef=ref;_lastHistJSON=null;
+  document.getElementById('auth-overlay').style.display='none';
+  _syncStarted=true;startSync();
+}
+function stopData(){
+  if(_fbRef){try{_fbRef.off();}catch(e){}}
+  _fbRef=null;_syncStarted=false;
+}
+function stopSync(){
+  stopData();
+  if(_apprRef){try{_apprRef.off();}catch(e){}_apprRef=null;}
+}
 function startSync(){
   try{
     let ilkYukleme=true;
@@ -933,6 +992,7 @@ function startSync(){
             if(G&&G.id===fbG.id&&lr>fr){_lastWrite=Date.now();_fbRef.child('G').set(G);}
             else G=fbG;
           }
+          _lastHistJSON=JSON.stringify(normalizeHIST(d.HIST||[]));
           try{localStorage.setItem('ame_g',JSON.stringify(G));localStorage.setItem('ame_h',JSON.stringify(HIST));}catch(e){}
         } else {
           // Firebase boş — yerel veriyi Firebase'e yükle
@@ -958,8 +1018,8 @@ function startSync(){
       }
     }, err=>{
       console.error('Okuma izni yok:',err);
-      _syncStarted=false;
-      showAuth('Bu hesabın erişim izni yok. Oyun hesabıyla giriş yapın.');
+      stopData();
+      showAuth('Bu hesabın erişim izni yok.');
       if(_auth)_auth.signOut();
     });
 
@@ -1620,9 +1680,57 @@ if(G){G=normalizeGame(G);if(!G)try{localStorage.removeItem('ame_g');}catch(e){}}
   initFirebase(); // Auth + Firebahse bağlan
 renderHome(); // Önce göster
 // ===== GİRİŞ (yalnızca e-posta/şifre) =====
+  let _authMode='login';
   function showAuth(msg){
     document.getElementById('auth-overlay').style.display='flex';
+    document.getElementById('auth-wait').style.display='none';
+    document.getElementById('pw-form').style.display='flex';
+    document.getElementById('auth-title').style.display='';
     if(msg)document.getElementById('auth-err').textContent=msg;
+  }
+  function showWait(em,msg){
+    document.getElementById('auth-overlay').style.display='flex';
+    document.getElementById('pw-form').style.display='none';
+    document.getElementById('auth-title').style.display='none';
+    document.getElementById('auth-err').textContent='';
+    document.getElementById('auth-wait').style.display='flex';
+    document.getElementById('auth-wait-em').textContent=em||'';
+    document.getElementById('auth-wait-msg').innerHTML=msg||'Hesabınız onay bekliyor.<br>Onaylanınca bu ekran kendiliğinden açılır.';
+  }
+  function setAuthMode(m){
+    _authMode=m;const su=m==='signup';
+    document.getElementById('auth-ad').style.display=su?'':'none';
+    document.getElementById('auth-title').textContent=su?'Yeni hesap oluşturun':'Devam etmek için giriş yapın';
+    document.getElementById('pw-btn').textContent=su?'Hesap Oluştur':'Giriş Yap';
+    document.getElementById('auth-mode').textContent=su?'Zaten hesabım var — giriş yap':'Yeni hesap oluştur';
+    document.getElementById('auth-pw').autocomplete=su?'new-password':'current-password';
+    const em=document.getElementById('auth-email');if(su&&em.value===GAME_EMAIL)em.value='';
+    document.getElementById('auth-err').textContent='';
+  }
+  function authSubmit(){_authMode==='signup'?signUpPw():signInPw();}
+  function signUpPw(){
+    if(!_auth){toast('Bağlantı kurulamadı, sayfayı yenileyin');return;}
+    const ad=document.getElementById('auth-ad').value.trim();
+    const em=document.getElementById('auth-email').value.trim();
+    const pw=document.getElementById('auth-pw').value;
+    const err=document.getElementById('auth-err');const btn=document.getElementById('pw-btn');
+    if(!ad){err.textContent='Grup veya kişi adını yazın';return;}
+    if(!em||!pw){err.textContent='E-posta ve şifreyi girin';return;}
+    if(pw.length<6){err.textContent='Şifre en az 6 karakter olmalı';return;}
+    try{localStorage.setItem('ame_ad',ad);}catch(e){}
+    err.textContent='';btn.disabled=true;btn.textContent='Oluşturuluyor…';
+    _auth.createUserWithEmailAndPassword(em,pw).then(()=>{document.getElementById('auth-pw').value='';setAuthMode('login');})
+      .catch(e=>{
+        const c=e&&e.code||'';
+        err.textContent=c.includes('email-already-in-use')?'Bu e-posta ile zaten hesap var, giriş yapın'
+          :c.includes('invalid-email')?'E-posta adresi geçersiz'
+          :c.includes('weak-password')?'Şifre çok zayıf (en az 6 karakter)':'Hesap oluşturulamadı: '+c;
+      }).finally(()=>{btn.disabled=false;if(_authMode==='signup')btn.textContent='Hesap Oluştur';});
+  }
+  function openAcct(){
+    const u=_auth&&_auth.currentUser;
+    document.getElementById('acct-em').textContent=u?u.email:'Giriş yapılmamış';
+    document.getElementById('acct-modal').classList.add('on');
   }
   function signInPw(){
     if(!_auth){toast('Bağlantı kurulamadı, sayfayı yenileyin');return;}
