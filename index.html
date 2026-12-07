@@ -643,11 +643,14 @@ select option{background:#1a3d29;}
         <div class="sec-t">Versiyon</div>
         <div class="crd" style="flex:1;display:flex;flex-direction:column;justify-content:center;">
           <div class="trow" style="border-bottom:none;padding:8px 0;">
-            <div>
-              <div class="trow-l" style="font-size:13px;">U Versiyonu</div>
-              <div class="trow-s" id="ver-lbl">U = 20 El</div>
+            <div style="width:100%">
+              <div style="display:flex;gap:5px">
+                <button id="vbtn-U" onclick="pickVer('U')" class="btn btn-g btn-sm" style="flex:1;padding:7px 4px;font-size:13px">Uzun<br><span style="font-size:10px;font-weight:400">20 El</span></button>
+                <button id="vbtn-S" onclick="pickVer('S')" class="btn btn-w btn-sm" style="flex:1;padding:7px 4px;font-size:13px">Orta<br><span style="font-size:10px;font-weight:400">16 El</span></button>
+                <button id="vbtn-K" onclick="pickVer('K')" class="btn btn-w btn-sm" style="flex:1;padding:7px 4px;font-size:13px">Kısa<br><span style="font-size:10px;font-weight:400">10 El</span></button>
+              </div>
+              <div class="trow-s" id="ver-lbl" style="margin-top:6px">Uzun = 20 El</div>
             </div>
-            <label class="tog"><input type="checkbox" id="ver-tog" checked onchange="updVer()"><span class="tsl"></span></label>
           </div>
         </div>
       </div>
@@ -837,6 +840,8 @@ const ALL_PLAYERS = ['Ahmet','Mehmet','Vahide','Belgin','Tülay','Muammer','Nurc
 // U version = Col C (20 games)
 const SEQ_U = ['1 SERİ','1 KÜT','1 SERİ & 1 KÜT','2 SERİ','2 KÜT','3 ÇİFT',"4'LÜ SERİ","4'LÜ KÜT",'3 SERİ','3 KÜT','2 SERİ & 2 ÇİFT','2 KÜT & 2 ÇİFT',"4'LÜ SERİ & 3'LÜ KÜT","4'LÜ KÜT & 3'LÜ SERİ",'2 SERİ & 2 KÜT',"4'LÜ SERİ + 4'LÜ KÜT","4'LÜ SERİ 2","4'LÜ KÜT 2","5'Lİ SERİ",'ELDEN BİTME'];
 // Short version = Col D (16 games)
+// Kısa version (10 games) — joker hiç yok
+const SEQ_K = ['1 SERİ','1 KÜT','1 SERİ & 1 KÜT','2 SERİ','2 KÜT','3 ÇİFT',"4'LÜ SERİ","4'LÜ KÜT","5'Lİ SERİ",'ELDEN BİTME'];
 const SEQ_S = ['1 SERİ','1 KÜT','1 SERİ & 1 KÜT','2 SERİ','2 KÜT','3 ÇİFT',"4'LÜ SERİ","4'LÜ KÜT",'3 SERİ','3 KÜT','2 SERİ & 2 KÜT',"4'LÜ SERİ + 4'LÜ KÜT","4'LÜ SERİ 2","4'LÜ KÜT 2","5'Lİ SERİ",'ELDEN BİTME'];
 
 // Joker rule: YOK for rounds 1-8 (index 0-7) and last round. VAR for everything else.
@@ -985,9 +990,11 @@ function normalizeHIST(h){
   const arr=Array.isArray(h)?h:Object.values(h);
   return arr.map(normalizeGame).filter(Boolean);
 }
-function seq(){return G.version==='U'?SEQ_U:SEQ_S;}
+function seq(){return G.version==='U'?SEQ_U:G.version==='K'?SEQ_K:SEQ_S;}
+function verName(v){return v==='U'?'Uzun':v==='K'?'Kısa':'Orta';}
 function oyunAt(i){return seq()[i]||'—';}
 function jokerAt(i){
+  if(G.version==='K')return'YOK';
   // YOK: rounds 1-8 (idx 0-7) OR last round. VAR: everything else.
   if(i<JOKER_START_IDX||i===G.totalR-1)return'YOK';
   return'VAR';
@@ -1063,7 +1070,7 @@ function renderHome(){
           <div style="font-weight:600;font-size:14px;margin-top:2px">${G.players.join(' · ')}</div></div>
         <span style="color:var(--gold);font-size:22px">▶</span>
       </div>
-      <div style="font-size:11px;color:var(--dim);margin-bottom:7px">El ${G.rounds.length+1}/${G.totalR} · ${G.version==='U'?'U Versiyonu':'Kısa'} · ${G.date}</div>
+      <div style="font-size:11px;color:var(--dim);margin-bottom:7px">El ${G.rounds.length+1}/${G.totalR} · ${verName(G.version)} · ${G.date}</div>
       <div style="display:flex;gap:5px;flex-wrap:wrap">
         ${sp.map(p=>`<span style="background:rgba(0,0,0,.2);border-radius:6px;padding:3px 8px;font-size:12px">
           <span style="color:var(--dim)">${p}: </span>
@@ -1160,13 +1167,18 @@ if(setupP.length>=5){toast('En fazla 5 oyuncu');return;}
 setupP.push(n);i.value='';if(!setupD)setupD=setupP[0];renderSP();}
 function remP(i){const n=setupP[i];setupP.splice(i,1);if(setupD===n)setupD=setupP[0]||null;renderSP();}
 function setD(n){setupD=n;renderSP();}
-function updVer(){document.getElementById('ver-lbl').textContent=document.getElementById('ver-tog').checked?'U = 20 El':'Kısa = 16 El';}
+let _selVer='U';
+function pickVer(v){
+  _selVer=v;
+  document.getElementById('ver-lbl').textContent={U:'Uzun = 20 El',S:'Orta = 16 El',K:'Kısa = 10 El · Joker yok'}[v];
+  ['U','S','K'].forEach(x=>{const b=document.getElementById('vbtn-'+x);if(b){b.classList.toggle('btn-g',x===v);b.classList.toggle('btn-w',x!==v);}});
+}
 
 function startGame(){
   if(setupP.length<3){toast('En az 3 oyuncu gerekli!');return;}
-  const isU=document.getElementById('ver-tog').checked;
+  const _v=_selVer;
   G={id:Date.now(),players:[...setupP],dealerIdx:setupP.indexOf(setupD||setupP[0]),
-    version:isU?'U':'S',totalR:isU?20:16,
+    version:_v,totalR:{U:20,S:16,K:10}[_v],
     date:document.getElementById('gdate').value,
     time:document.getElementById('gtime').value,
     endTime:null,rounds:[],asterisks:{},done:false};
@@ -1254,7 +1266,7 @@ function renderRndHdr(){
   const j=jokerAt(i);
   const jb=document.getElementById('jbadge');
   jb.textContent=`Joker: ${j}`;jb.className=`jbadge ${j==='VAR'?'j-var':'j-yok'}`;
-  document.getElementById('ver-badge').textContent=G.version==='U'?'Uzun':'Kısa';
+  document.getElementById('ver-badge').textContent=verName(G.version);
   document.getElementById('prog-f').style.width=`${(G.rounds.length/G.totalR)*100}%`;
 }
 
