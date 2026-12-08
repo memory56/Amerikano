@@ -592,9 +592,12 @@ select option{background:#1a3d29;}
         <input id="auth-pw" type="password" autocomplete="current-password" placeholder="Şifre"
           style="flex:1;width:100%;padding:11px 48px 11px 12px;border-radius:8px;border:1px solid #555;background:#1b2a22;color:#fff;font-size:16px">
         <button type="button" id="pw-eye" aria-label="Şifreyi göster" title="Şifreyi göster"
-          onclick="var i=document.getElementById('auth-pw'),s=i.type==='password';i.type=s?'text':'password';this.textContent=s?'🙈':'👁';this.title=this.ariaLabel=s?'Şifreyi gizle':'Şifreyi göster';i.focus();"
+          onclick="var i=document.getElementById('auth-pw'),i2=document.getElementById('auth-pw2'),s=i.type==='password';i.type=s?'text':'password';i2.type=i.type;this.textContent=s?'🙈':'👁';this.title=this.ariaLabel=s?'Şifreyi gizle':'Şifreyi göster';i.focus();"
           style="position:absolute;right:4px;top:50%;transform:translateY(-50%);width:40px;height:36px;background:none;border:none;color:#E8C96E;font-size:20px;cursor:pointer;touch-action:manipulation">👁</button>
       </div>
+      <input id="auth-pw2" type="password" autocomplete="new-password" placeholder="Şifre (tekrar)"
+        style="display:none;padding:11px 12px;border-radius:8px;border:1px solid #555;background:#1b2a22;color:#fff;font-size:16px">
+      <div id="auth-pwhint" style="display:none;color:#E8C96E;font-size:12px;line-height:1.4;text-align:center">Şifreyi aynı şekilde iki kez yazın ve not edin.<br>iPhone kendiliğinden şifre önerirse kendi şifrenizi yazın.</div>
       <button type="submit" id="pw-btn" style="background:#C9A84C;color:#1a1a1a;border:none;padding:12px;border-radius:8px;font-size:16px;font-weight:700;cursor:pointer">Giriş Yap</button>
       <button type="button" id="auth-forgot" onclick="forgotPw()" style="background:none;border:none;color:var(--dim,#aaa);font-size:13px;text-decoration:underline;cursor:pointer;padding:2px">Şifremi unuttum</button>
       <button type="button" id="auth-mode" onclick="setAuthMode(_authMode==='login'?'signup':'login')" style="background:none;border:none;color:#E8C96E;font-size:14px;text-decoration:underline;cursor:pointer;padding:4px">Yeni hesap oluştur</button>
@@ -1708,6 +1711,9 @@ renderHome(); // Önce göster
     _authMode=m;const su=m==='signup';
     document.getElementById('auth-ad').style.display=su?'':'none';
     document.getElementById('auth-forgot').style.display=su?'none':'';
+    document.getElementById('auth-pw2').style.display=su?'':'none';
+    document.getElementById('auth-pwhint').style.display=su?'':'none';
+    document.getElementById('auth-pw2').value='';
     document.getElementById('auth-title').textContent=su?'Yeni hesap oluşturun':'Devam etmek için giriş yapın';
     document.getElementById('pw-btn').textContent=su?'Hesap Oluştur':'Giriş Yap';
     document.getElementById('auth-mode').textContent=su?'Zaten hesabım var — giriş yap':'Yeni hesap oluştur';
@@ -1725,9 +1731,10 @@ renderHome(); // Önce göster
     if(!ad){err.textContent='Grup veya kişi adını yazın';return;}
     if(!em||!pw){err.textContent='E-posta ve şifreyi girin';return;}
     if(pw.length<6){err.textContent='Şifre en az 6 karakter olmalı';return;}
+    if(pw!==document.getElementById('auth-pw2').value){err.textContent='İki şifre aynı değil, tekrar yazın';return;}
     try{localStorage.setItem('ame_ad',ad);}catch(e){}
     err.textContent='';btn.disabled=true;btn.textContent='Oluşturuluyor…';
-    _auth.createUserWithEmailAndPassword(em,pw).then(()=>{document.getElementById('auth-pw').value='';setAuthMode('login');notifyAdmin(ad,em);})
+    _auth.createUserWithEmailAndPassword(em,pw).then(()=>{document.getElementById('auth-pw').value='';document.getElementById('auth-pw2').value='';setAuthMode('login');notifyAdmin(ad,em);})
       .catch(e=>{
         const c=e&&e.code||'';
         err.textContent=c.includes('email-already-in-use')?'Bu e-posta ile zaten hesap var, giriş yapın'
